@@ -1,0 +1,1101 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>오늘의 세줄 뉴스 - 결론부터 보는 AI 뉴스 브리핑</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, 'Helvetica Neue', 'Segoe UI', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useMemo, useEffect } = React;
+
+    // 아이콘 컴포넌트 모음 (외부 의존성 제거용 인라인 SVG)
+    const Icon = ({ name, className = "w-4 h-4" }) => {
+      const icons = {
+        newspaper: (
+          <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/>
+            <path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/>
+          </svg>
+        ),
+        search: (
+          <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+          </svg>
+        ),
+        link: (
+          <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+          </svg>
+        ),
+        sparkles: (
+          <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/>
+          </svg>
+        ),
+        clock: (
+          <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+          </svg>
+        ),
+        checkCircle: (
+          <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
+          </svg>
+        ),
+        bookOpen: (
+          <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+          </svg>
+        ),
+        x: (
+          <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+          </svg>
+        ),
+        copy: (
+          <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+          </svg>
+        ),
+        externalLink: (
+          <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>
+          </svg>
+        ),
+        loader: (
+          <svg className={`${className} animate-spin`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
+          </svg>
+        ),
+        alertCircle: (
+          <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
+        )
+      };
+      return icons[name] || null;
+    };
+
+    // 사진이 없는 기사를 위한 분야별 감각적 SVG 그래픽 배너
+    const CategoryIllustration = ({ category }) => {
+      const configs = {
+        "IT/과학": {
+          bg: "from-indigo-600 via-blue-600 to-cyan-500",
+          label: "TECH & AI BRIEFING",
+          svg: (
+            <svg viewBox="0 0 400 180" className="w-full h-full opacity-90">
+              <circle cx="320" cy="40" r="70" fill="rgba(255,255,255,0.12)" />
+              <circle cx="80" cy="150" r="90" fill="rgba(255,255,255,0.08)" />
+              <rect x="45" y="42" width="64" height="64" rx="16" fill="rgba(255,255,255,0.2)" />
+              <path d="M65 74h24M77 62v24" stroke="#fff" strokeWidth="4" strokeLinecap="round" />
+              <path d="M130 65h120M130 85h85" stroke="rgba(255,255,255,0.65)" strokeWidth="6" strokeLinecap="round" />
+            </svg>
+          )
+        },
+        "경제/산업": {
+          bg: "from-emerald-600 via-teal-600 to-cyan-600",
+          label: "ECONOMY & MARKET",
+          svg: (
+            <svg viewBox="0 0 400 180" className="w-full h-full opacity-90">
+              <circle cx="340" cy="140" r="80" fill="rgba(255,255,255,0.1)" />
+              <polyline points="50,130 120,95 180,110 260,55 340,40" fill="none" stroke="#fff" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+              <circle cx="260" cy="55" r="7" fill="#fff" />
+              <circle cx="340" cy="40" r="8" fill="#fef08a" />
+            </svg>
+          )
+        },
+        "정치/사회": {
+          bg: "from-slate-700 via-slate-800 to-indigo-900",
+          label: "POLICY & SOCIETY",
+          svg: (
+            <svg viewBox="0 0 400 180" className="w-full h-full opacity-90">
+              <polygon points="200,30 290,70 110,70" fill="rgba(255,255,255,0.22)" />
+              <rect x="130" y="78" width="18" height="58" rx="4" fill="rgba(255,255,255,0.2)" />
+              <rect x="191" y="78" width="18" height="58" rx="4" fill="rgba(255,255,255,0.2)" />
+              <rect x="252" y="78" width="18" height="58" rx="4" fill="rgba(255,255,255,0.2)" />
+              <rect x="110" y="140" width="180" height="10" rx="5" fill="rgba(255,255,255,0.3)" />
+            </svg>
+          )
+        },
+        "국제/날씨": {
+          bg: "from-sky-500 via-blue-500 to-indigo-600",
+          label: "GLOBAL & WEATHER",
+          svg: (
+            <svg viewBox="0 0 400 180" className="w-full h-full opacity-90">
+              <circle cx="290" cy="60" r="34" fill="#fde047" opacity="0.85" />
+              <circle cx="130" cy="95" r="38" fill="rgba(255,255,255,0.35)" />
+              <circle cx="175" cy="90" r="46" fill="rgba(255,255,255,0.45)" />
+              <circle cx="220" cy="100" r="34" fill="rgba(255,255,255,0.35)" />
+            </svg>
+          )
+        }
+      };
+
+      const item = configs[category] || configs["IT/과학"];
+      return (
+        <div className={`relative w-full h-44 bg-gradient-to-br ${item.bg} overflow-hidden flex items-center justify-center`}>
+          {item.svg}
+          <span className="absolute bottom-3 left-4 text-[11px] font-bold tracking-widest text-white/85 bg-black/20 px-2.5 py-1 rounded-full backdrop-blur-sm">
+            {item.label} · 기본 그래픽
+          </span>
+        </div>
+      );
+    };
+
+    // 2026년 12월 14일 기준 기본 뉴스 데이터
+    const INITIAL_NEWS = [
+      {
+        id: "news-1",
+        category: "IT/과학",
+        source: "네이버뉴스 · 테크데일리",
+        time: "25분 전",
+        readTime: "15초 요약",
+        title: "차세대 온디바이스 AI 반도체 양산 본격화… 스마트폰 배터리 수명 30% 늘어난다",
+        conclusion: "내년 상반기 출시되는 주요 플래그십 스마트폰부터 전력 소모는 40% 줄이고 AI 연산 속도는 2배 높인 2나노 기반 NPU 칩이 탑재됩니다.",
+        summary: [
+          "국내외 주요 반도체 파운드리 기업들이 2나노 공정 기반 차세대 모바일 AI 칩 양산 수율을 80% 이상으로 끌어올렸습니다.",
+          "클라우드 서버를 거치지 않고 기기 자체에서 실시간 통역과 영상 편집을 처리해 통신비와 보안 우려를 동시에 낮췄습니다.",
+          "업계는 이번 칩셋 도입으로 스마트폰 평균 실사용 배터리 시간이 기존 대비 최대 30%가량 연장될 것으로 전망했습니다."
+        ],
+        imageUrl: "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=900&q=80",
+        imageCaption: "차세대 2나노 모바일 AI 반도체 웨이퍼 공정 모습 (사진=테크데일리 DB)",
+        url: "https://search.naver.com/search.naver?where=news&query=온디바이스+AI+반도체+양산",
+        fullText: `국내외 주요 반도체 설계·파운드리 기업들이 차세대 2나노 공정 기반의 온디바이스 AI 반도체 양산에 본격 돌입하면서 내년 상반기 스마트폰 시장에 지각변동이 예고되고 있다.
+
+14일 반도체 업계에 따르면 주요 파운드리 업체들은 최근 2나노 게이트올어라운드(GAA) 공정의 시험 양산 수율을 안정권인 80% 이상으로 끌어올리고, 글로벌 스마트폰 제조사향 물량 공급 계약을 체결했다.
+
+이번에 양산되는 신형 칩셋의 핵심은 대폭 강화된 신경망처리장치(NPU)다. 기존 3나노 세대 칩셋과 비교해 AI 추론 연산 속도는 2배 빨라졌지만, 전력 소모량은 오히려 40% 가까이 줄어들었다. 이에 따라 인터넷 연결 없이 기기 자체에서 고화질 영상 실시간 편집, 다국어 동시통역, 개인 맞춤형 비서 기능을 실행해도 발열이나 배터리 급감 현상이 크게 완화된다.
+
+스마트폰 제조사 관계자는 "고성능 AI 기능을 켤 때마다 배터리가 빠르게 닳던 소비자 불만이 획기적으로 개선될 것"이라며 "일반적인 복합 사용 환경에서 완충 시 실사용 시간이 기존 대비 약 30% 늘어나는 효과가 확인됐다"고 설명했다.`
+      },
+      {
+        id: "news-2",
+        category: "경제/산업",
+        source: "네이버뉴스 · 한국경제브리프",
+        time: "1시간 전",
+        readTime: "18초 요약",
+        title: "내년부터 청년·신혼부부 전세대출 한도 최대 5천만 원 상향… 금리 우대 폭도 확대",
+        conclusion: "무주택 청년과 신혼부부의 주거비 부담을 덜기 위해 내년 1월부터 버팀목 전세자금 대출 한도가 상향되고 우대금리 최대 0.5%p가 추가 적용됩니다.",
+        summary: [
+          "국토교통부와 금융당국이 수도권 전셋값 상승세를 반영해 청년·신혼부부 전용 정책 전세대출 보증 한도를 최대 5천만 원 높이기로 했습니다.",
+          "부부 합산 연소득 기준도 기존보다 완화되어 맞벌이 신혼부부의 정책금융 접근성이 크게 개선됩니다.",
+          "다자녀 가구 및 전자계약 체결 가구에는 최대 0.5%포인트의 추가 금리 인하 혜택이 중복 적용됩니다."
+        ],
+        imageUrl: "",
+        imageCaption: "",
+        url: "https://search.naver.com/search.naver?where=news&query=청년+신혼부부+전세대출+한도+상향",
+        fullText: `정부가 무주택 청년층과 신혼부부의 주거 사다리 강화를 위해 정책 전세자금 대출 문턱을 대폭 낮춘다.
+
+14일 관계부처에 따르면 내년 1월 신규 신청분부터 청년 전용 및 신혼부부 전용 버팀목 전세자금 대출의 수도권 기준 대출 한도가 기존 대비 최대 5,000만 원 상향 조정된다. 최근 1년간 수도권 주요 지역의 전세 보증금이 오르면서 기존 한도로는 실수요자가 전셋집을 구하기 어렵다는 현장 의견을 반영한 조치다.
+
+소득 요건 역시 현실화된다. 맞벌이 신혼부부의 경우 합산 연소득 기준이 상향되어 그동안 소득 초과로 시중은행 고금리 대출을 이용해야 했던 가구들도 연 2~3%대 저금리 정책상품을 이용할 수 있게 됐다.
+
+아울러 부동산 전자계약 시스템을 이용하거나 출산·다자녀 요건을 충족할 경우 최대 0.5%포인트의 우대금리가 추가로 부여된다. 시중은행 관계자는 "보증금 마련 부담이 컸던 사회초년생과 신혼 가구의 월세 전환 수요를 전세 시장으로 흡수하는 효과가 있을 것"이라고 내다봤다.`
+      },
+      {
+        id: "news-3",
+        category: "정치/사회",
+        source: "네이버뉴스 · 시사포커스",
+        time: "2시간 전",
+        readTime: "15초 요약",
+        title: "전국 지하철·시내버스 '태그리스(비접촉) 결제' 내년 상반기 광역시까지 전면 확대",
+        conclusion: "카드를 꺼내 단말기에 대지 않고 개찰구를 걸어 통과하기만 해도 자동 결제되는 비접촉 대중교통 시스템이 내년 상반기 전국 주요 광역시로 확대됩니다.",
+        summary: [
+          "서울과 수도권 일부 노선에서 시범 운영되던 블루투스 기반 태그리스 결제 시스템이 내년 상반기 부산·대구·대전·광주 등 주요 광역시로 확대 도입됩니다.",
+          "스마트폰 앱을 한 번만 연동해 두면 가방이나 주머니에서 휴대폰을 꺼내지 않아도 개찰구 통과 시 0.3초 만에 자동 승하차 처리가 됩니다.",
+          "교통약자(휠체어 이용자·유모차 동반 승객)의 이동 편의성이 크게 높아지고 출퇴근 시간대 개찰구 병목 현상도 25% 이상 줄어들 전망입니다."
+        ],
+        imageUrl: "https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&w=900&q=80",
+        imageCaption: "도심 대중교통 환승 센터에서 승객들이 이동하고 있는 모습 (사진=시사포커스)",
+        url: "https://search.naver.com/search.naver?where=news&query=대중교통+태그리스+결제+확대",
+        fullText: `지갑이나 스마트폰을 단말기에 갖다 대지 않고 개찰구를 그냥 걸어가기만 해도 요금이 결제되는 '태그리스(Tagless)' 대중교통 결제 시스템이 내년 상반기 전국 주요 광역시로 확대된다.
+
+14일 교통 당국에 따르면 서울 지하철 일부 역사 및 수도권 광역버스에서 운영되던 비접촉 결제 인프라가 내년 1분기부터 부산, 대구, 대전, 광주 등 주요 광역시 도시철도와 간선버스 노선에 순차 구축된다.
+
+태그리스 결제는 개찰구 상단에 설치된 저전력 블루투스(BLE) 안테나가 승객의 스마트폰 신호를 정밀 인식해 자동으로 승·하차 처리를 완료하는 방식이다. 기존 환승 할인 혜택도 그대로 유지된다.
+
+교통연구원은 태그리스 도입으로 출퇴근 시간대 역사 개찰구 앞 대기 행렬이 평균 25% 이상 감소하고, 양손에 짐을 들었거나 휠체어·유모차를 이용하는 교통약자의 이동 편의성이 획기적으로 개선될 것으로 분석했다.`
+      },
+      {
+        id: "news-4",
+        category: "국제/날씨",
+        source: "네이버뉴스 · 기상환경저널",
+        time: "3시간 전",
+        readTime: "14초 요약",
+        title: "내일 아침 전국 영하권 반짝 추위… 서울 최저 -6도, 낮부터 기온 회복",
+        conclusion: "화요일인 내일(15일) 아침은 북서쪽 찬 공기 유입으로 서울 영하 6도 등 전국 대부분 지역이 영하권으로 떨어지지만, 낮부터는 영상권을 회복하며 추위가 풀립니다.",
+        summary: [
+          "15일 아침 최저기온은 서울 -6도, 춘천 -10도, 대전 -5도, 대구 -3도 등으로 오늘보다 4~7도가량 낮아 출근길 빙판길 주의가 필요합니다.",
+          "낮 최고기온은 서울 4도, 광주 7도, 부산 9도까지 오르면서 일교차가 10도 이상 크게 벌어지겠습니다.",
+          "동해안과 일부 경상권은 대기가 매우 건조해 산불 등 화재 예방에 각별한 유의가 요구됩니다."
+        ],
+        imageUrl: "",
+        imageCaption: "",
+        url: "https://search.naver.com/search.naver?where=news&query=내일+날씨+영하권+추위",
+        fullText: `화요일인 내일(15일)은 북서쪽에서 내려온 찬 공기의 영향으로 아침 기온이 큰 폭으로 떨어지며 반짝 추위가 찾아오겠다.
+
+기상청에 따르면 15일 아침 최저기온은 -11도에서 0도 분포를 보이며 전국 대부분 지역이 영하권에 머물겠다. 주요 도시별 아침 기온은 서울 -6도, 인천 -5도, 춘천 -10도, 대전 -5도, 광주 -2도, 대구 -3도, 부산 0도로 예보됐다.
+
+추위는 낮부터 따뜻한 서풍이 유입되면서 빠르게 누그러지겠다. 낮 최고기온은 서울 4도, 대전 6도, 광주 7도, 부산 9도로 평년 수준을 회복할 전망이다. 다만 아침과 낮의 기온 차가 10도 이상 크게 벌어지는 만큼 면역력 관리에 유의해야 한다.
+
+한편 건조특보가 발효 중인 강원 영동과 경상권 해안은 바람도 약간 강하게 불어 작은 불씨가 큰불로 번질 수 있으므로 산불 및 각종 화재 예방에 각별한 주의가 필요하다.`
+      },
+      {
+        id: "news-5",
+        category: "경제/산업",
+        source: "네이버뉴스 · 글로벌마켓",
+        time: "4시간 전",
+        readTime: "16초 요약",
+        title: "K-푸드 연간 수출액 역대 최고치 경신… 라면·김·간편식 북미·유럽 점유율 급증",
+        conclusion: "라면과 조미김, 냉동 간편식 등 K-푸드의 올해 누적 수출액이 사상 처음으로 100억 달러를 돌파하며 역대 최고 실적을 기록했습니다.",
+        summary: [
+          "농림축산식품부 잠정 집계 결과 올해 농식품 누적 수출액이 100억 달러를 넘어서며 지난해 기록을 두 달 앞당겨 경신했습니다.",
+          "매운맛 라면과 스낵류에 이어 냉동김밥·떡볶이 등 K-간편식이 미국과 유럽 대형마트 정규 매대에 대거 입점한 것이 주효했습니다.",
+          "정부는 내년 물류비 지원과 현지 맞춤형 할랄·비건 인증 지원을 확대해 수출 성장세를 이어갈 계획입니다."
+        ],
+        imageUrl: "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=900&q=80",
+        imageCaption: "해외 대형 유통매장에서 인기를 끌고 있는 한국 라면과 간편식 제품군 (사진=글로벌마켓)",
+        url: "https://search.naver.com/search.naver?where=news&query=K푸드+수출+역대+최고치",
+        fullText: `한국 농식품(K-푸드)이 글로벌 식탁을 빠르게 파고들며 연간 수출액 역대 최고치를 갈아치웠다.
+
+14일 농림축산식품부에 따르면 올해 들어 이달 초까지 농식품 누적 수출액은 잠정 102억 달러를 기록해 사상 처음으로 100억 달러 고지를 넘어섰다.
+
+품목별로는 라면 수출이 전년 동기 대비 28% 급증하며 전체 실적을 견인했고, 조미김과 냉동김밥, 소스류, 배·포도 등 신선 농산물도 두 자릿수 성장세를 보였다. 특히 과거 한인 마트 위주였던 유통망이 미국 코스트코·월마트와 유럽 주요 대형 슈퍼마켓 체인의 정규 매대로 확장된 점이 결정적이었다.
+
+식품업계 관계자는 "K-콘텐츠 인기에 힘입어 한국 음식을 일상식으로 소비하는 현지 젊은 층이 크게 늘었다"며 "내년에는 현지 생산기지 증설과 비건·할랄 등 맞춤형 제품군 확대로 시장 지배력을 더욱 높일 것"이라고 전했다.`
+      }
+    ];
+
+    // 예시 링크 데이터 (클릭 한 번으로 링크 요약 테스트 가능)
+    const SAMPLE_LINKS = [
+      {
+        label: "네이버 뉴스 링크 예시 1 (AI 반도체)",
+        url: "https://n.news.naver.com/mnews/article/001/0014982310",
+        title: "국내 연구진, 전력 소모 1/10로 줄인 차세대 뉴로모픽 AI 칩 개발 성공",
+        category: "IT/과학",
+        source: "네이버뉴스 · 사이언스투데이",
+        imageUrl: "https://images.unsplash.com/photo-1555664424-778a1e5e1b48?auto=format&fit=crop&w=900&q=80",
+        imageCaption: "차세대 저전력 뉴로모픽 AI 반도체 프로토타입 (사진=사이언스투데이)",
+        fullText: `국내 연구진이 인간 뇌의 신경망 작동 원리를 모방해 기존 GPU 대비 전력 소모를 10분의 1 수준으로 획기적으로 낮춘 차세대 뉴로모픽 AI 반도체 개발에 성공했다.
+
+14일 과학기술계에 따르면 한국전자통신연구원과 국내 대학 공동연구팀은 연산과 데이터 저장을 하나의 소자에서 동시에 처리하는 '인메모리 컴퓨팅' 구조를 적용한 신형 AI 칩을 공개했다.
+
+기존 AI 반도체는 연산 장치와 메모리 사이에서 데이터가 오갈 때 막대한 전력과 시간이 소모되는 병목 현상이 있었으나, 이번 기술은 이를 근본적으로 해결해 에너지 효율을 10배 이상 높였다. 연구팀은 내년 상반기 국내 팹리스 기업에 기술을 이전해 자율주행차와 드론, 웨어러블 기기용 칩셋 상용화에 나설 계획이다.`
+      },
+      {
+        label: "네이버 뉴스 링크 예시 2 (우주항공청)",
+        url: "https://n.news.naver.com/mnews/article/015/0005012944",
+        title: "우주항공청, 내년 차세대 발사체 및 달 탐사 착륙선 개발에 1조 원대 예산 투입",
+        category: "IT/과학",
+        source: "네이버뉴스 · 우주경제신문",
+        imageUrl: "",
+        imageCaption: "",
+        fullText: `우주항공청이 내년 대한민국 우주 수송 능력 자립과 심우주 탐사 기반 구축을 위해 역대 최대 규모인 1조 원대 연구개발(R&D) 예산을 집중 투입한다.
+
+14일 우주항공청이 발표한 내년도 주요 사업계획에 따르면 재사용 발사체 핵심 엔진 기술 개발과 2032년 발사를 목표로 하는 한국형 달 착륙선 상세 설계에 예산이 우선 배정됐다.
+
+또한 민간 우주기업(뉴스페이스) 육성을 위해 위성 발사 인프라를 민간에 개방하고, 초소형 군집위성 양산 체계를 구축해 재난 감시 및 정밀 관측 서비스를 고도화할 방침이다.`
+      }
+    ];
+
+    // 텍스트 기반 자동 요약 엔진 (문장 추출 및 결론 생성)
+    function summarizeArticleText(title, rawText) {
+      const cleaned = rawText
+        .replace(/
+/g, "
+")
+        .split("
+")
+        .map(line => line.trim())
+        .filter(line => line.length > 15);
+
+      const sentences = rawText
+        .replace(/
++/g, " ")
+        .split(/(?<=[.?!다])\s+/)
+        .map(s => s.trim())
+        .filter(s => s.length >= 20 && s.length <= 220);
+
+      const conclusion = sentences[0]
+        ? sentences[0]
+        : `${title}에 관한 핵심 내용과 향후 전망을 요약한 브리핑입니다.`;
+
+      let summaryList = [];
+      if (sentences.length >= 4) {
+        summaryList = [sentences[1], sentences[2], sentences[Math.min(4, sentences.length - 1)]];
+      } else if (sentences.length >= 2) {
+        summaryList = sentences.slice(1, 4);
+      } else {
+        summaryList = [
+          cleaned[0] || "기사 본문의 핵심 배경이 요약되었습니다.",
+          cleaned[1] || "주요 관계 기관 및 업계의 공식 입장이 포함되었습니다.",
+          "자세한 전체 원문은 카드를 클릭해 전문 보기로 확인하실 수 있습니다."
+        ];
+      }
+
+      while (summaryList.length < 3) {
+        summaryList.push("카드를 클릭하면 기사 전체 원문을 문단별로 편하게 읽을 수 있습니다.");
+      }
+
+      return {
+        conclusion,
+        summary: summaryList.slice(0, 3)
+      };
+    }
+
+    function App() {
+      const [newsList, setNewsList] = useState(INITIAL_NEWS);
+      const [selectedCategory, setSelectedCategory] = useState("전체");
+      const [searchQuery, setSearchQuery] = useState("");
+      const [activeArticle, setActiveArticle] = useState(null);
+      const [fontSizeMode, setFontSizeMode] = useState("normal"); // 'normal' | 'large'
+      const [copiedId, setCopiedId] = useState(null);
+
+      // 요약 모달 상태
+      const [isModalOpen, setIsModalOpen] = useState(false);
+      const [modalTab, setModalTab] = useState("link"); // 'link' | 'text'
+      const [linkInput, setLinkInput] = useState("");
+      const [isFetchingLink, setIsFetchingLink] = useState(false);
+      const [fetchError, setFetchError] = useState("");
+
+      // 직접 붙여넣기 폼 상태
+      const [manualTitle, setManualTitle] = useState("");
+      const [manualCategory, setManualCategory] = useState("IT/과학");
+      const [manualImageUrl, setManualImageUrl] = useState("");
+      const [manualBody, setManualBody] = useState("");
+
+      const categories = ["전체", "IT/과학", "경제/산업", "정치/사회", "국제/날씨"];
+
+      const filteredNews = useMemo(() => {
+        return newsList.filter(item => {
+          const matchCat = selectedCategory === "전체" || item.category === selectedCategory;
+          const q = searchQuery.trim().toLowerCase();
+          const matchQuery =
+            !q ||
+            item.title.toLowerCase().includes(q) ||
+            item.conclusion.toLowerCase().includes(q) ||
+            item.summary.some(s => s.toLowerCase().includes(q));
+          return matchCat && matchQuery;
+        });
+      }, [newsList, selectedCategory, searchQuery]);
+
+      const handleCopySummary = (e, item) => {
+        e.stopPropagation();
+        const text = `[오늘의 세줄 뉴스] ${item.title}
+
+💡 핵심 결론:
+${item.conclusion}
+
+📌 3줄 요약:
+1. ${item.summary[0]}
+2. ${item.summary[1]}
+3. ${item.summary[2]}`;
+        navigator.clipboard?.writeText(text);
+        setCopiedId(item.id);
+        setTimeout(() => setCopiedId(null), 2000);
+      };
+
+      // 링크(URL) 자동 추출 및 요약 처리
+      const handleSummarizeLink = async (e) => {
+        e.preventDefault();
+        const url = linkInput.trim();
+        if (!url) return;
+
+        setFetchError("");
+        setIsFetchingLink(true);
+
+        // 1) 내장 샘플 링크인지 먼저 확인
+        const matchedSample = SAMPLE_LINKS.find(s => s.url === url);
+        if (matchedSample) {
+          await new Promise(r => setTimeout(r, 650));
+          const { conclusion, summary } = summarizeArticleText(matchedSample.title, matchedSample.fullText);
+          const newCard = {
+            id: `news-${Date.now()}`,
+            category: matchedSample.category,
+            source: matchedSample.source,
+            time: "방금 전",
+            readTime: "15초 요약",
+            isNew: true,
+            title: matchedSample.title,
+            conclusion,
+            summary,
+            imageUrl: matchedSample.imageUrl,
+            imageCaption: matchedSample.imageCaption,
+            url: matchedSample.url,
+            fullText: matchedSample.fullText
+          };
+          setNewsList(prev => [newCard, ...prev]);
+          setIsFetchingLink(false);
+          setLinkInput("");
+          setIsModalOpen(false);
+          return;
+        }
+
+        // 2) 실제 웹 URL인 경우 공개 CORS 프록시(AllOrigins)를 통해 메타태그/본문 추출 시도
+        try {
+          const validUrl = url.startsWith("http") ? url : `https://${url}`;
+          const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(validUrl)}`;
+          const res = await fetch(proxyUrl);
+          if (!res.ok) throw new Error("네트워크 응답 오류");
+          const data = await res.json();
+          const html = data.contents || "";
+
+          const parser = new DOMParser();
+          const doc = parser.parseFromString(html, "text/html");
+
+          const ogTitle =
+            doc.querySelector('meta[property="og:title"]')?.getAttribute("content") ||
+            doc.querySelector("title")?.textContent ||
+            "";
+          const ogDesc =
+            doc.querySelector('meta[property="og:description"]')?.getAttribute("content") || "";
+          const ogImage =
+            doc.querySelector('meta[property="og:image"]')?.getAttribute("content") || "";
+
+          // 네이버 뉴스 본문 영역(#dic_area) 또는 일반 article p 태그 추출
+          const dicArea = doc.querySelector("#dic_area") || doc.querySelector("article");
+          let extractedBody = "";
+          if (dicArea) {
+            extractedBody = dicArea.textContent.replace(/\s+/g, " ").trim();
+          } else {
+            const paragraphs = Array.from(doc.querySelectorAll("p"))
+              .map(p => p.textContent.trim())
+              .filter(t => t.length > 35);
+            extractedBody = paragraphs.slice(0, 8).join("
+
+");
+          }
+
+          if (!ogTitle && extractedBody.length < 40) {
+            throw new Error("본문 접근 제한");
+          }
+
+          const finalTitle = ogTitle.replace(/\s*[-|:]\s*네이버\s*뉴스.*$/i, "").trim() || "링크에서 가져온 뉴스 브리핑";
+          const fullText = extractedBody.length >= 60 ? extractedBody : `${ogDesc}
+
+(원문 사이트 보안 정책으로 일부 요약 정보만 수집되었습니다. 전체 기사는 아래 원문 링크에서 확인하실 수 있습니다.)`;
+          const { conclusion, summary } = summarizeArticleText(finalTitle, fullText);
+
+          const newCard = {
+            id: `news-${Date.now()}`,
+            category: "IT/과학",
+            source: "링크 자동 요약",
+            time: "방금 전",
+            readTime: "15초 요약",
+            isNew: true,
+            title: finalTitle,
+            conclusion,
+            summary,
+            imageUrl: ogImage.startsWith("http") ? ogImage : "",
+            imageCaption: ogImage ? "기사 대표 이미지" : "",
+            url: validUrl,
+            fullText
+          };
+
+          setNewsList(prev => [newCard, ...prev]);
+          setIsFetchingLink(false);
+          setLinkInput("");
+          setIsModalOpen(false);
+        } catch (err) {
+          setIsFetchingLink(false);
+          setFetchError("해당 언론사 링크는 외부 자동 수집이 차단되어 있습니다. 옆의 '본문 직접 붙여넣기' 탭에 기사 내용을 붙여넣으면 즉시 요약해 드립니다!");
+        }
+      };
+
+      // 본문 직접 붙여넣기 요약
+      const handleSummarizeManual = (e) => {
+        e.preventDefault();
+        if (!manualTitle.trim() || !manualBody.trim()) return;
+
+        const { conclusion, summary } = summarizeArticleText(manualTitle.trim(), manualBody.trim());
+        const newCard = {
+          id: `news-${Date.now()}`,
+          category: manualCategory,
+          source: "직접 입력 요약",
+          time: "방금 전",
+          readTime: "15초 요약",
+          isNew: true,
+          title: manualTitle.trim(),
+          conclusion,
+          summary,
+          imageUrl: manualImageUrl.trim(),
+          imageCaption: manualImageUrl.trim() ? "첨부된 보도 이미지" : "",
+          url: `https://search.naver.com/search.naver?where=news&query=${encodeURIComponent(manualTitle.trim())}`,
+          fullText: manualBody.trim()
+        };
+
+        setNewsList(prev => [newCard, ...prev]);
+        setManualTitle("");
+        setManualBody("");
+        setManualImageUrl("");
+        setIsModalOpen(false);
+      };
+
+      return (
+        <div className="min-h-screen flex flex-col">
+          {/* 상단 고정 헤더 */}
+          <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
+            <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm shadow-emerald-600/20">
+                  <Icon name="newspaper" className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h1 className="text-lg font-extrabold tracking-tight text-slate-900">오늘의 세줄 뉴스</h1>
+                    <span className="hidden sm:inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+                      결론 우선 브리핑
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 hidden sm:block">긴 기사 대신 핵심 결론과 3줄 요약만 빠르게 확인하세요</p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2.5 flex-1 max-w-md justify-end">
+                <div className="relative flex-1 max-w-xs hidden md:block">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
+                    <Icon name="search" className="w-4 h-4" />
+                  </span>
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="키워드 검색 (예: AI, 전세, 날씨)"
+                    className="w-full pl-9 pr-3 py-1.5 text-sm bg-slate-100/80 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-emerald-500 transition"
+                  />
+                </div>
+                <button
+                  onClick={() => {
+                    setModalTab("link");
+                    setFetchError("");
+                    setIsModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition cursor-pointer shrink-0"
+                >
+                  <Icon name="link" className="w-4 h-4" />
+                  <span>링크로 요약</span>
+                </button>
+              </div>
+            </div>
+
+            {/* 카테고리 탭 & 모바일 검색 */}
+            <div className="max-w-5xl mx-auto px-4 sm:px-6 py-2.5 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+                {categories.map(cat => (
+                  <button
+                    key={cat}
+                    onClick={() => setSelectedCategory(cat)}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+                      selectedCategory === cat
+                        ? "bg-slate-900 text-white shadow-xs"
+                        : "bg-slate-100 text-slate-600 hover:bg-slate-200/70"
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+              <div className="relative md:hidden">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
+                  <Icon name="search" className="w-3.5 h-3.5" />
+                </span>
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="뉴스 키워드 검색..."
+                  className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-100 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-emerald-500"
+                />
+              </div>
+            </div>
+          </header>
+
+          {/* 메인 피드 영역 */}
+          <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6">
+            <div className="flex items-center justify-between mb-5">
+              <p className="text-xs sm:text-sm text-slate-500">
+                총 <span className="font-bold text-slate-800">{filteredNews.length}개</span>의 요약 브리핑 · 카드를 클릭하면 <span className="font-semibold text-emerald-700">전체 기사 전문</span>을 읽을 수 있습니다.
+              </p>
+            </div>
+
+            {filteredNews.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center">
+                <p className="text-slate-500 text-sm mb-3">검색 조건에 맞는 요약 뉴스가 없습니다.</p>
+                <button
+                  onClick={() => { setSelectedCategory("전체"); setSearchQuery(""); }}
+                  className="text-xs font-semibold px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
+                >
+                  전체 뉴스 보기
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {filteredNews.map(item => (
+                  <article
+                    key={item.id}
+                    onClick={() => setActiveArticle(item)}
+                    className="group bg-white rounded-2xl border border-slate-200/90 hover:border-emerald-400 shadow-xs hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col cursor-pointer"
+                  >
+                    {/* 상단 썸네일: 실제 사진 우선, 없을 때만 그래픽 배너 */}
+                    <div className="relative">
+                      {item.imageUrl ? (
+                        <div className="relative w-full h-44 bg-slate-100 overflow-hidden">
+                          <img
+                            src={item.imageUrl}
+                            alt={item.title}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                            onError={(e) => { e.target.style.display = "none"; }}
+                          />
+                          <span className="absolute bottom-2.5 left-3 text-[11px] font-medium text-white bg-black/55 px-2.5 py-0.5 rounded-full backdrop-blur-xs">
+                            보도 사진 포함
+                          </span>
+                        </div>
+                      ) : (
+                        <CategoryIllustration category={item.category} />
+                      )}
+
+                      {/* 좌상단 카테고리 & NEW 뱃지 */}
+                      <div className="absolute top-3 left-3 flex items-center gap-1.5">
+                        <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-white/95 text-slate-800 shadow-xs">
+                          {item.category}
+                        </span>
+                        {item.isNew && (
+                          <span className="px-2 py-1 rounded-lg text-[11px] font-extrabold bg-emerald-500 text-white shadow-xs">
+                            NEW
+                          </span>
+                        )}
+                      </div>
+
+                      {/* 우상단 읽기 시간 */}
+                      <div className="absolute top-3 right-3 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-900/75 text-white backdrop-blur-xs flex items-center gap-1">
+                        <Icon name="clock" className="w-3 h-3 text-emerald-300" />
+                        <span>{item.readTime}</span>
+                      </div>
+                    </div>
+
+                    {/* 카드 본문 */}
+                    <div className="p-5 flex-1 flex flex-col">
+                      <div className="flex items-center justify-between text-xs text-slate-400 mb-2">
+                        <span>{item.source}</span>
+                        <span>{item.time}</span>
+                      </div>
+
+                      <h2 className="text-base sm:text-lg font-bold text-slate-900 group-hover:text-emerald-700 transition-colors leading-snug mb-3.5 line-clamp-2">
+                        {item.title}
+                      </h2>
+
+                      {/* 핵심 결론 하이라이트 박스 */}
+                      <div className="bg-emerald-50/90 border border-emerald-200/80 rounded-xl p-3.5 mb-4">
+                        <div className="flex items-center gap-1.5 text-xs font-extrabold text-emerald-800 mb-1">
+                          <Icon name="checkCircle" className="w-3.5 h-3.5 text-emerald-600" />
+                          <span>핵심 결론</span>
+                        </div>
+                        <p className="text-xs sm:text-[13px] font-semibold text-slate-800 leading-relaxed">
+                          {item.conclusion}
+                        </p>
+                      </div>
+
+                      {/* 세 줄 요약 리스트 */}
+                      <div className="space-y-2 mb-5 flex-1">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">세 줄 요약</p>
+                        <ul className="space-y-2">
+                          {item.summary.map((line, idx) => (
+                            <li key={idx} className="flex items-start gap-2 text-xs sm:text-[13px] text-slate-600 leading-relaxed">
+                              <span className="w-4 h-4 rounded-full bg-slate-100 text-slate-700 font-bold text-[10px] flex items-center justify-center shrink-0 mt-0.5">
+                                {idx + 1}
+                              </span>
+                              <span>{line}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      {/* 카드 하단 액션 버튼 */}
+                      <div className="pt-3.5 border-t border-slate-100 flex items-center justify-between">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 group-hover:translate-x-0.5 transition-transform">
+                          <Icon name="bookOpen" className="w-3.5 h-3.5" />
+                          <span>전체 기사 읽기</span>
+                        </span>
+
+                        <button
+                          type="button"
+                          onClick={(e) => handleCopySummary(e, item)}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800 px-2.5 py-1 rounded-lg hover:bg-slate-100 transition cursor-pointer"
+                        >
+                          <Icon name="copy" className="w-3.5 h-3.5" />
+                          <span>{copiedId === item.id ? "복사 완료!" : "요약 복사"}</span>
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </main>
+
+          {/* 우측 하단 플로팅 빠른 요약 버튼 */}
+          <button
+            onClick={() => {
+              setModalTab("link");
+              setFetchError("");
+              setIsModalOpen(true);
+            }}
+            className="fixed bottom-6 right-6 z-30 inline-flex items-center gap-2 px-4 py-3 rounded-full bg-slate-900 hover:bg-emerald-600 text-white text-sm font-bold shadow-lg shadow-slate-900/20 transition-all cursor-pointer"
+          >
+            <Icon name="sparkles" className="w-4 h-4 text-emerald-300" />
+            <span>링크로 바로 요약</span>
+          </button>
+
+          {/* 전체 기사 리더 모달 */}
+          {activeArticle && (
+            <div
+              className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+              onClick={() => setActiveArticle(null)}
+            >
+              <div
+                className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden my-8 max-h-[90vh] flex flex-col"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {/* 모달 상단 바 */}
+                <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+                  <div className="flex items-center gap-2">
+                    <span className="px-2.5 py-0.5 rounded-md text-xs font-bold bg-emerald-100 text-emerald-800">
+                      {activeArticle.category}
+                    </span>
+                    <span className="text-xs text-slate-500">{activeArticle.source} · {activeArticle.time}</span>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {/* 글자 크기 토글 */}
+                    <div className="inline-flex rounded-lg bg-slate-200/70 p-0.5 text-xs">
+                      <button
+                        onClick={() => setFontSizeMode("normal")}
+                        className={`px-2.5 py-1 rounded-md font-semibold transition cursor-pointer ${
+                          fontSizeMode === "normal" ? "bg-white text-slate-900 shadow-2xs" : "text-slate-600"
+                        }`}
+                      >
+                        보통
+                      </button>
+                      <button
+                        onClick={() => setFontSizeMode("large")}
+                        className={`px-2.5 py-1 rounded-md font-semibold transition cursor-pointer ${
+                          fontSizeMode === "large" ? "bg-white text-slate-900 shadow-2xs" : "text-slate-600"
+                        }`}
+                      >
+                        크게
+                      </button>
+                    </div>
+
+                    <button
+                      onClick={() => setActiveArticle(null)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 cursor-pointer"
+                    >
+                      <Icon name="x" className="w-5 h-5" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* 모달 스크롤 본문 */}
+                <div className="p-6 overflow-y-auto space-y-6">
+                  <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 leading-snug">
+                    {activeArticle.title}
+                  </h2>
+
+                  {/* 요약 다시 보기 박스 */}
+                  <div className="bg-emerald-50/80 border border-emerald-200 rounded-xl p-4 space-y-3">
+                    <div>
+                      <span className="text-xs font-extrabold text-emerald-800 block mb-1">💡 핵심 결론</span>
+                      <p className="text-sm font-bold text-slate-900 leading-relaxed">{activeArticle.conclusion}</p>
+                    </div>
+                    <div className="pt-2.5 border-t border-emerald-200/70">
+                      <span className="text-xs font-bold text-emerald-800 block mb-1.5">📌 세 줄 요약</span>
+                      <ul className="space-y-1.5">
+                        {activeArticle.summary.map((s, i) => (
+                          <li key={i} className="text-xs sm:text-sm text-slate-700 flex items-start gap-2">
+                            <span className="font-bold text-emerald-700">{i + 1}.</span>
+                            <span>{s}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+
+                  {/* 기사 사진 또는 기본 배너 */}
+                  {activeArticle.imageUrl ? (
+                    <figure className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
+                      <img
+                        src={activeArticle.imageUrl}
+                        alt={activeArticle.title}
+                        className="w-full max-h-72 object-cover"
+                      />
+                      {activeArticle.imageCaption && (
+                        <figcaption className="px-3.5 py-2 text-xs text-slate-500 bg-slate-50 border-t border-slate-100">
+                          {activeArticle.imageCaption}
+                        </figcaption>
+                      )}
+                    </figure>
+                  ) : (
+                    <div className="rounded-xl overflow-hidden">
+                      <CategoryIllustration category={activeArticle.category} />
+                    </div>
+                  )}
+
+                  {/* 전체 기사 본문 */}
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-2 text-xs font-bold text-slate-400 uppercase tracking-wider">
+                      <span>전체 기사 전문</span>
+                      <div className="flex-1 h-px bg-slate-200"></div>
+                    </div>
+
+                    <div className={`space-y-4 text-slate-800 leading-relaxed ${fontSizeMode === "large" ? "text-base sm:text-lg leading-loose" : "text-sm sm:text-[15px]"}`}>
+                      {activeArticle.fullText.split("
+
+").map((para, idx) => (
+                        <p key={idx}>{para}</p>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* 모달 하단 */}
+                <div className="px-6 py-3.5 border-t border-slate-100 bg-slate-50 flex items-center justify-between">
+                  <button
+                    onClick={(e) => handleCopySummary(e, activeArticle)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer"
+                  >
+                    <Icon name="copy" className="w-3.5 h-3.5" />
+                    <span>{copiedId === activeArticle.id ? "요약 복사됨!" : "결론+3줄 요약 복사"}</span>
+                  </button>
+
+                  <a
+                    href={activeArticle.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition"
+                  >
+                    <span>네이버 뉴스 원문 보기</span>
+                    <Icon name="externalLink" className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 링크 및 본문 요약 생성 모달 */}
+          {isModalOpen && (
+            <div
+              className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+              onClick={() => setIsModalOpen(false)}
+            >
+              <div
+                className="bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                      <Icon name="sparkles" className="w-4 h-4" />
+                    </span>
+                    <h3 className="font-bold text-slate-900">AI 뉴스 3줄 요약기</h3>
+                  </div>
+                  <button
+                    onClick={() => setIsModalOpen(false)}
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                  >
+                    <Icon name="x" className="w-5 h-5" />
+                  </button>
+                </div>
+
+                {/* 탭 전환 */}
+                <div className="grid grid-cols-2 border-b border-slate-200 bg-slate-50 text-xs font-bold">
+                  <button
+                    type="button"
+                    onClick={() => { setModalTab("link"); setFetchError(""); }}
+                    className={`py-3 text-center border-b-2 transition cursor-pointer ${
+                      modalTab === "link"
+                        ? "border-emerald-600 text-emerald-700 bg-white"
+                        : "border-transparent text-slate-500 hover:text-slate-700"
+                    }`}
+                  >
+                    🔗 링크(URL) 붙여넣기
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setModalTab("text"); setFetchError(""); }}
+                    className={`py-3 text-center border-b-2 transition cursor-pointer ${
+                      modalTab === "text"
+                        ? "border-emerald-600 text-emerald-700 bg-white"
+                        : "border-transparent text-slate-500 hover:text-slate-700"
+                    }`}
+                  >
+                    📝 본문 직접 붙여넣기
+                  </button>
+                </div>
+
+                {modalTab === "link" ? (
+                  <form onSubmit={handleSummarizeLink} className="p-5 space-y-4">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                        네이버 뉴스 또는 언론사 기사 링크
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={linkInput}
+                        onChange={(e) => setLinkInput(e.target.value)}
+                        placeholder="https://n.news.naver.com/mnews/article/..."
+                        className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-emerald-500"
+                      />
+                    </div>
+
+                    {/* 원클릭 예시 링크 버튼 */}
+                    <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/80 space-y-2">
+                      <p className="text-[11px] font-semibold text-slate-500">
+                        복사할 링크가 없다면 아래 예시 링크로 바로 테스트해 보세요:
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {SAMPLE_LINKS.map((sample, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => setLinkInput(sample.url)}
+                            className="text-[11px] font-semibold px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-emerald-400 text-slate-700 transition cursor-pointer"
+                          >
+                            + {sample.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {fetchError && (
+                      <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-start gap-2">
+                        <Icon name="alertCircle" className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                        <div>
+                          <p className="leading-relaxed">{fetchError}</p>
+                          <button
+                            type="button"
+                            onClick={() => setModalTab("text")}
+                            className="mt-1.5 font-bold underline text-amber-900 cursor-pointer"
+                          >
+                            본문 직접 붙여넣기로 이동 →
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={isFetchingLink}
+                      className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-400 text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      {isFetchingLink ? (
+                        <>
+                          <Icon name="loader" className="w-4 h-4" />
+                          <span>기사 제목·사진·본문 분석 중...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Icon name="sparkles" className="w-4 h-4" />
+                          <span>링크 분석 후 바로 요약하기</span>
+                        </>
+                      )}
+                    </button>
+                  </form>
+                ) : (
+                  <form onSubmit={handleSummarizeManual} className="p-5 space-y-3.5">
+                    <div className="grid grid-cols-3 gap-2.5">
+                      <div className="col-span-2">
+                        <label className="block text-xs font-bold text-slate-700 mb-1">기사 제목 *</label>
+                        <input
+                          type="text"
+                          required
+                          value={manualTitle}
+                          onChange={(e) => setManualTitle(e.target.value)}
+                          placeholder="기사 제목을 입력하세요"
+                          className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-emerald-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">카테고리</label>
+                        <select
+                          value={manualCategory}
+                          onChange={(e) => setManualCategory(e.target.value)}
+                          className="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-emerald-500 bg-white"
+                        >
+                          <option>IT/과학</option>
+                          <option>경제/산업</option>
+                          <option>정치/사회</option>
+                          <option>국제/날씨</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        기사 사진 URL <span className="font-normal text-slate-400">(선택 · 비워두면 그래픽 자동 적용)</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={manualImageUrl}
+                        onChange={(e) => setManualImageUrl(e.target.value)}
+                        placeholder="https://..."
+                        className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-emerald-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">기사 본문 전체 *</label>
+                      <textarea
+                        required
+                        rows={5}
+                        value={manualBody}
+                        onChange={(e) => setManualBody(e.target.value)}
+                        placeholder="긴 뉴스 본문을 복사해서 붙여넣어 주세요. 핵심 결론과 3줄 요약 카드로 변환되며, 카드 클릭 시 원문 전체도 다시 볼 수 있습니다."
+                        className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-emerald-500 resize-none"
+                      />
+                    </div>
+
+                    <button
+                      type="submit"
+                      className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition cursor-pointer"
+                    >
+                      핵심 결론 + 3줄 요약 생성하기
+                    </button>
+                  </form>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<App />);
+  </script>
+</body>
+</html>
